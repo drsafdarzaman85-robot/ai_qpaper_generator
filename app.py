@@ -49,6 +49,11 @@ from xml.sax.saxutils import escape
 
 APP_TITLE = "AI-Powered Question Paper Generator"
 
+# Pre-filled paper details for quick testing. Users can edit or clear them.
+DEFAULT_CLASS = "BSCS-VIII"
+DEFAULT_TEACHER = "Dr. Safdar Zaman"
+DEFAULT_SUBJECT = "Machine Learning"
+
 # Pre-filled institute details for quick testing. Users can edit or clear them.
 DEFAULT_INSTITUTE_NAME = "PakAngels Institute of Artificial Intelligence"
 DEFAULT_ADDRESS = "F-6/4, Islamabad, Pakistan"
@@ -932,9 +937,9 @@ def run_gradio():
 
         gr.Markdown("### Paper details", elem_classes="sec")
         with gr.Row():
-            class_name = gr.Textbox(label="Class name (e.g. 8)", placeholder="8")
-            teacher_name = gr.Textbox(label="Teacher name", placeholder="Teacher name")
-            subject_name = gr.Textbox(label="Subject name", placeholder="Leave blank to auto-detect")
+            class_name = gr.Textbox(label="Class name (e.g. 8)", value=DEFAULT_CLASS, placeholder="8")
+            teacher_name = gr.Textbox(label="Teacher name", value=DEFAULT_TEACHER, placeholder="Teacher name")
+            subject_name = gr.Textbox(label="Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
 
         gr.Markdown("### Paper pattern\nCompulsory questions cannot exceed the number of questions in a section. "
                     "Total marks count only the questions to be attempted.", elem_classes="sec")
@@ -1152,11 +1157,11 @@ def run_streamlit():
         _section("Paper details")
         d1, d2, d3 = st.columns(3)
         with d1:
-            class_name = st.text_input("Class name", placeholder="e.g. 8")
+            class_name = st.text_input("Class name", value=DEFAULT_CLASS, placeholder="e.g. 8")
         with d2:
-            teacher_name = st.text_input("Teacher name")
+            teacher_name = st.text_input("Teacher name", value=DEFAULT_TEACHER)
         with d3:
-            subject_name = st.text_input("Subject name", placeholder="Leave blank to auto-detect")
+            subject_name = st.text_input("Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
 
     # --- Pattern -----------------------------------------------------------
     with st.container(border=True):
