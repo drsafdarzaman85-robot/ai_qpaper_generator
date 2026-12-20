@@ -25,6 +25,7 @@ import time
 import hmac
 import io
 import html
+import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -53,6 +54,16 @@ APP_TITLE = "AI-Powered Question Paper Generator"
 DEFAULT_CLASS = "BSCS-VIII"
 DEFAULT_TEACHER = "Dr. Safdar Zaman"
 DEFAULT_SUBJECT = "Machine Learning"
+DEFAULT_TIME = "1.5 Hours"
+
+
+def format_date(d) -> str:
+    """Paper date as e.g. '20 December 2026'."""
+    return d.strftime("%d %B %Y")
+
+
+def today_str() -> str:
+    return format_date(datetime.date.today())
 
 # Pre-filled institute details for quick testing. Users can edit or clear them.
 DEFAULT_INSTITUTE_NAME = "PakAngels Institute of Artificial Intelligence"
@@ -372,7 +383,8 @@ def generate_question_paper(file_obj, mcq_count, mcq_marks, short_count,
                             api_key="", model=DEFAULT_MODEL, extra_instructions="",
                             class_name="", teacher_name="", subject_name="",
                             mcq_attempt=None, short_attempt=None, long_attempt=None,
-                            institute_name="", address="", phone="", email="", logo_file=None):
+                            institute_name="", address="", phone="", email="", logo_file=None,
+                            paper_date="", total_time=""):
     inst = institute_profile(institute_name, address, phone, email, logo_file)
     validate_institute(inst)
     class_name = clean_class_name(class_name)
@@ -447,6 +459,8 @@ def generate_question_paper(file_obj, mcq_count, mcq_marks, short_count,
         "class_name": class_name,
         "institute": inst,
         "teacher_name": teacher_name,
+        "paper_date": clean_text(paper_date, 40),
+        "total_time": clean_text(total_time, 40),
         # Subject typed by the teacher wins; otherwise use the AI-inferred one.
         "subject_name": subject_name or str(paper.get("subject", "")).strip(),
     }
@@ -461,6 +475,8 @@ def paper_to_text(paper: dict) -> str:
              f"Teacher Name: {cfg.get('teacher_name') or '________________'}",
              f"Subject: {cfg.get('subject_name') or '________________'}",
              f"Class: {cfg.get('class_name', '')}",
+             f"Date: {cfg.get('paper_date') or '________________'}",
+             f"Total Time: {cfg.get('total_time') or '________________'}",
              f"Total Marks: {paper_total(cfg):g}   |   Passing Marks (40%): {passing_marks(paper_total(cfg))}", "",
              f"SECTION A — MCQs ({cfg['mcq_attempt']} × {cfg['mcq_marks']:g} = {cfg['mcq_attempt']*cfg['mcq_marks']:g} marks)",
              "Note: " + attempt_note(cfg['mcq_attempt'], cfg['mcq_count'], cfg['mcq_marks'],
@@ -617,9 +633,13 @@ def create_pdf(paper: dict) -> str:
     # Teacher / subject (pre-filled) above student identity (filled by hand).
     teacher = escape(cfg.get("teacher_name", "")) or "____________________________"
     subject = escape(cfg.get("subject_name", "")) or "____________________________"
+    paper_date = escape(cfg.get("paper_date", "")) or "____________________"
+    total_time = escape(cfg.get("total_time", "")) or "____________________"
     identity = [
         [Paragraph(f"<b>Teacher Name:</b> {teacher}", styles["SmallInfo"]),
          Paragraph(f"<b>Subject:</b> {subject}", styles["SmallInfo"])],
+        [Paragraph(f"<b>Date:</b> {paper_date}", styles["SmallInfo"]),
+         Paragraph(f"<b>Total Time:</b> {total_time}", styles["SmallInfo"])],
         [Paragraph("<b>Student Name:</b> ______________________________", styles["SmallInfo"]),
          Paragraph("<b>Roll No.:</b> ____________________", styles["SmallInfo"])],
     ]
@@ -628,8 +648,8 @@ def create_pdf(paper: dict) -> str:
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#A9BAC7")),
         ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D5DEE5")),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF4F8")),
-        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F7FAFC")),
+        ("BACKGROUND", (0, 0), (-1, 1), colors.HexColor("#EEF4F8")),
+        ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#F7FAFC")),
         ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ("RIGHTPADDING", (0, 0), (-1, -1), 7),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
@@ -940,6 +960,10 @@ def run_gradio():
             class_name = gr.Textbox(label="Class name (e.g. 8)", value=DEFAULT_CLASS, placeholder="8")
             teacher_name = gr.Textbox(label="Teacher name", value=DEFAULT_TEACHER, placeholder="Teacher name")
             subject_name = gr.Textbox(label="Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
+        with gr.Row():
+            paper_date = gr.Textbox(label="Paper date", value=today_str, placeholder="e.g. 20 December 2026")
+            total_time = gr.Textbox(label="Total time", value=DEFAULT_TIME,
+                                    placeholder="e.g. 1 Hour, 1.5 Hours, 2 Hours")
 
         gr.Markdown("### Paper pattern\nCompulsory questions cannot exceed the number of questions in a section. "
                     "Total marks count only the questions to be attempted.", elem_classes="sec")
@@ -971,14 +995,15 @@ def run_gradio():
         pdf_file = gr.File(label="Download question paper PDF")
 
         def go(f, key, a, m, sn, sm, ln, lm, mod, ins, cls, teacher, subj, ac, sc, lc,
-               i_name, i_addr, i_phone, i_email, i_logo):
+               i_name, i_addr, i_phone, i_email, i_logo, p_date, p_time):
             try:
                 paper = generate_question_paper(f, int(a), float(m), int(sn), float(sm),
                                                 int(ln), float(lm), key, mod, ins,
                                                 cls, teacher, subj,
                                                 int(ac or 0), int(sc or 0), int(lc or 0),
                                                 institute_name=i_name, address=i_addr,
-                                                phone=i_phone, email=i_email, logo_file=i_logo)
+                                                phone=i_phone, email=i_email, logo_file=i_logo,
+                                                paper_date=p_date, total_time=p_time)
                 pdf = create_pdf(paper)
                 return "Question paper generated successfully.", pdf_preview_html(pdf), pdf
             except Exception as e:
@@ -986,7 +1011,8 @@ def run_gradio():
         generate.click(go, [source, api_key, mcq_n, mcq_m, short_n, short_m, long_n, long_m, model, extra,
                             class_name, teacher_name, subject_name,
                             mcq_c, short_c, long_c,
-                            inst_name, inst_address, inst_phone, inst_email, logo_img],
+                            inst_name, inst_address, inst_phone, inst_email, logo_img,
+                            paper_date, total_time],
                        [status, preview, pdf_file])
     demo.launch(
         share=True,
@@ -1162,6 +1188,12 @@ def run_streamlit():
             teacher_name = st.text_input("Teacher name", value=DEFAULT_TEACHER)
         with d3:
             subject_name = st.text_input("Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
+        e1, e2, _ = st.columns(3)
+        with e1:
+            paper_date = format_date(st.date_input("Paper date", value=datetime.date.today()))
+        with e2:
+            total_time = st.text_input("Total time", value=DEFAULT_TIME,
+                                       placeholder="e.g. 1 Hour, 1.5 Hours, 2 Hours")
 
     # --- Pattern -----------------------------------------------------------
     with st.container(border=True):
@@ -1213,7 +1245,8 @@ def run_streamlit():
                                                     int(mcq_c), int(short_c), int(long_c),
                                                     institute_name=inst_name, address=inst_address,
                                                     phone=inst_phone, email=inst_email,
-                                                    logo_file=logo_bytes)
+                                                    logo_file=logo_bytes,
+                                                    paper_date=paper_date, total_time=total_time)
                     pdf_path = create_pdf(paper)
                 finally:
                     try:
