@@ -58,8 +58,8 @@ DEFAULT_TIME = "1.5 Hours"
 
 
 def format_date(d) -> str:
-    """Paper date as e.g. '20 December 2026'."""
-    return d.strftime("%d %B %Y")
+    """Paper date as dd/mm/yyyy, e.g. '20/12/2026'."""
+    return d.strftime("%d/%m/%Y")
 
 
 def today_str() -> str:
@@ -961,7 +961,7 @@ def run_gradio():
             teacher_name = gr.Textbox(label="Teacher name", value=DEFAULT_TEACHER, placeholder="Teacher name")
             subject_name = gr.Textbox(label="Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
         with gr.Row():
-            paper_date = gr.Textbox(label="Paper date", value=today_str, placeholder="e.g. 20 December 2026")
+            paper_date = gr.Textbox(label="Paper date", value=today_str, placeholder="dd/mm/yyyy, e.g. 20/12/2026")
             total_time = gr.Textbox(label="Total time", value=DEFAULT_TIME,
                                     placeholder="e.g. 1 Hour, 1.5 Hours, 2 Hours")
 
@@ -1190,7 +1190,7 @@ def run_streamlit():
             subject_name = st.text_input("Subject name", value=DEFAULT_SUBJECT, placeholder="Leave blank to auto-detect")
         e1, e2, _ = st.columns(3)
         with e1:
-            paper_date = format_date(st.date_input("Paper date", value=datetime.date.today()))
+            paper_date = format_date(st.date_input("Paper date", value=datetime.date.today(), format="DD/MM/YYYY"))
         with e2:
             total_time = st.text_input("Total time", value=DEFAULT_TIME,
                                        placeholder="e.g. 1 Hour, 1.5 Hours, 2 Hours")
